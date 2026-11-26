@@ -2346,6 +2346,21 @@ class Plot extends Component {
       timeaxis
     );
 
+    if (graph === "heatmap") {
+      // Drop files with no grid (e.g. empty depth axis), they cannot be plotted
+      plotdata = plotdata.filter(
+        (d) =>
+          Array.isArray(d.x) &&
+          Array.isArray(d.y) &&
+          Array.isArray(d.z) &&
+          d.x.length > 0 &&
+          d.y.length > 0 &&
+          d.z.length > 0 &&
+          Array.isArray(d.z[0]) &&
+          d.z[0].length > 0
+      );
+    }
+
     try {
       plotdata = this.sliceData(
         plotdata,
