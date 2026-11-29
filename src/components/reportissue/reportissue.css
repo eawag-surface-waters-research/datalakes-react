@@ -55,6 +55,25 @@
   width: 100%;
 }
 
+.report-issue .report-modal .report-modal-box .issues-table-wrap {
+  max-height: 250px;
+  overflow: auto;
+  border: 1px solid #dee2e6;
+  border-radius: 5px;
+  margin-bottom: 6px;
+}
+
+.report-issue .report-modal .report-modal-box .issues-table-wrap table {
+  margin-bottom: 0;
+}
+
+.report-issue .report-modal .report-modal-box .issues-table-wrap thead th {
+  position: sticky;
+  top: 0;
+  background-color: white;
+  z-index: 1;
+}
+
 .report-issue .report-modal .report-modal-box table .multi-select {
   width: calc(100% - 52px);
   display: inline-block;

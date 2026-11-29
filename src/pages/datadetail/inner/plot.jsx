@@ -512,7 +512,7 @@ class Range extends Component {
       event.getTime(),
       files.map((a) => a.ave.getTime())
     );
-    if (id > 0 && id < files.length) onChangeFile(id);
+    if (id >= 0 && id < files.length) onChangeFile(id);
   };
 
   render() {

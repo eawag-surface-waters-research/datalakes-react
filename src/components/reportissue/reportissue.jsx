@@ -36,10 +36,18 @@ class ReportIssue extends Component {
     data: [],
     edited_ids: [],
     edited_issue: null,
-    missing_issues: [],
-    checking_issues: false,
+    // issue id -> "checking" | "ok" | "missing" (absent = not checked)
+    issue_status: {},
     git_service: new GitService(this.props.ssh),
     loading: false,
+  };
+
+  formRef = React.createRef();
+  tableWrapRef = React.createRef();
+
+  scrollToForm = () => {
+    if (this.formRef.current)
+      this.formRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   defaultTime = () => {
@@ -66,7 +74,6 @@ class ReportIssue extends Component {
     end = this.defaultTime();
     parameters = [];
     sensordepths = "";
-    var checking_issues = false;
 
     // authz check
     var user = this.getUser();
@@ -78,20 +85,9 @@ class ReportIssue extends Component {
     }
 
     if (user && maintainer) {
-      const allIssuesIds = data
-        ? new Set(data
-            .map((d) => d.issue)
-            .filter((id) => id))
-        : [];
-        checking_issues = true;
-      this.checkGitIssuesExist([...allIssuesIds]).then(({ missing, valid }) => {
-        // Inform user about missing issues
-        console.warn(`The following issues are missing or inaccessible: ${missing.join(", ")}`);
-        this.setState({ missing_issues: missing, checking_issues: false });
-      }).catch((error) => {
-        console.error("Error while checking Git issues existence:", error);
-        this.setState({ missing_issues: [], checking_issues: false });
-      });
+      const allIssuesIds = (data || []).map((d) => d.issue).filter((id) => id);
+      // runs in the background, rows update as each issue is checked
+      this.checkGitIssuesExist(allIssuesIds);
     }
 
     if (selectedData?.bbox && selectedData.bbox.length > 0) {
@@ -174,8 +170,6 @@ class ReportIssue extends Component {
       error: null,
       edited_ids: [],
       edited_issue: null,
-      missing_issues: [],
-      checking_issues,
       title: "",
       description: "",
     });
@@ -212,21 +206,53 @@ class ReportIssue extends Component {
     this.setState({ [parameter]: event.target.value });
   };
 
-  checkGitIssuesExist = async (issueIds) => {
-    const validIssues = [];
-    const missingIssues = [];
-    for (let i = 0; i < issueIds.length; i++) {
-      const issueId = issueIds[i];
-      try {
-        if (!issueId) continue;
-        const exists =await this.state.git_service.checkGitIssueExist(issueId);
-        if (exists) validIssues.push(issueId);
-        else missingIssues.push(issueId);
-      } catch (e) {
-        missingIssues.push(issueId);
+  issueState = (issueId) => {
+    // "checking" | "ok" | "missing", undefined when not checked
+    return issueId ? this.state.issue_status[issueId] : undefined;
+  };
+
+  checkGitIssuesExist = async (issueIds, concurrency = 6) => {
+    // check issues in parallel, newest first, updating each row as it resolves
+    const run = {};
+    this.checkRun = run;
+    const known = this.state.issue_status;
+    // issues already found to exist are not checked again
+    const queue = [...new Set(issueIds.map(String))]
+      .filter((id) => known[id] !== "ok")
+      .sort((a, b) => Number(b) - Number(a));
+    if (queue.length === 0) return;
+
+    this.setState((prev) => {
+      const issue_status = { ...prev.issue_status };
+      queue.forEach((id) => (issue_status[id] = "checking"));
+      return { issue_status };
+    });
+
+    const missing = [];
+    const worker = async () => {
+      while (queue.length > 0) {
+        const id = queue.shift();
+        let exists = false;
+        try {
+          exists = await this.state.git_service.checkGitIssueExist(id);
+        } catch (e) {
+          exists = false;
+        }
+        if (this.checkRun !== run) return; // modal reopened or unmounted
+        if (!exists) missing.push(id);
+        this.setState((prev) => ({
+          issue_status: { ...prev.issue_status, [id]: exists ? "ok" : "missing" },
+        }));
       }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, queue.length) }, worker)
+    );
+    if (this.checkRun === run && missing.length > 0) {
+      console.warn(
+        `The following issues are missing or inaccessible: ${missing.join(", ")}`
+      );
     }
-    return { missing: missingIssues, valid: validIssues };
   };
 
   errorMessage = (step, e, options = {}) => {
@@ -275,7 +301,7 @@ class ReportIssue extends Component {
       error: null,
       edited_ids: ids,
       edited_issue: issueId || null,
-    });
+    }, this.scrollToForm);
   };
 
   duplicateMaintenance = (ids) => {
@@ -293,7 +319,7 @@ class ReportIssue extends Component {
       error: null,
       edited_ids: [],
       edited_issue: null,
-    });
+    }, this.scrollToForm);
   };
 
   makeEvent = (maintenances) => {
@@ -424,7 +450,6 @@ class ReportIssue extends Component {
         sensordepths,
         edited_ids,
         edited_issue,
-        missing_issues,
       } = this.state;
       var { id } = this.props;
 
@@ -464,7 +489,8 @@ class ReportIssue extends Component {
 
       // track progress so the error message can say what failed
       var step = "git";
-      var commenting = edited_issue && !missing_issues.includes(edited_issue);
+      var commenting =
+        edited_issue && this.issueState(edited_issue) !== "missing";
       var createdIssue = null;
       try {
         const message = `${description}\n\n---\n\nPlease check the maintenance request at: ${
@@ -551,6 +577,20 @@ class ReportIssue extends Component {
     this.updateMaintenances(false);
   };
 
+  componentWillUnmount() {
+    // drop results of any issue check still running
+    this.checkRun = null;
+  }
+
+  componentDidUpdate(prevProps, prevState) {
+    // show the latest issues: scroll the table to the bottom when the modal
+    // opens (not on later reloads, so the user keeps their place)
+    var wrap = this.tableWrapRef.current;
+    if (wrap && this.state.modal && !prevState.modal) {
+      wrap.scrollTop = wrap.scrollHeight;
+    }
+  }
+
   render() {
     var {
       modal,
@@ -564,9 +604,11 @@ class ReportIssue extends Component {
       sensordepths,
       data,
       loading,
-      missing_issues,
-      checking_issues,
+      issue_status,
     } = this.state;
+    var checkingCount = Object.values(issue_status).filter(
+      (s) => s === "checking"
+    ).length;
     var { ssh, datasetparameters, person } = this.props;
     var show = false;
     try {
@@ -599,13 +641,15 @@ class ReportIssue extends Component {
         const reporterOrMaintainer = row.reporter === user?.name || maintainer;
         const issueId = row.issue;
         const requestId = row.request;
-        const issueExists = issueId ? !missing_issues.includes(issueId) : false;
-        const canEdit = reporterOrMaintainer && !checking_issues && (!issueExists || (row.state !== "confirmed" && row.state !== "resolved"));
-        const canConfirm = maintainer && !checking_issues && row.state !== "confirmed" && row.state !== "resolved" && issueExists;
-        const canUnConfirm = maintainer && !checking_issues && row.state === "confirmed" && issueExists;
-        const canResolve = maintainer && !checking_issues && row.state === "confirmed" && issueExists;
-        const canDuplicate = reporterOrMaintainer && !checking_issues;
-        const canDelete = reporterOrMaintainer && !checking_issues;
+        const status = this.issueState(issueId);
+        const rowChecking = status === "checking";
+        const issueExists = issueId ? status !== "missing" : false;
+        const canEdit = reporterOrMaintainer && !rowChecking && (!issueExists || (row.state !== "confirmed" && row.state !== "resolved"));
+        const canConfirm = maintainer && !rowChecking && row.state !== "confirmed" && row.state !== "resolved" && issueExists;
+        const canUnConfirm = maintainer && !rowChecking && row.state === "confirmed" && issueExists;
+        const canResolve = maintainer && !rowChecking && row.state === "confirmed" && issueExists;
+        const canDuplicate = reporterOrMaintainer && !rowChecking;
+        const canDelete = reporterOrMaintainer && !rowChecking;
         rows.push(
           <tr key={key}>
             <td>{formatLocalTime(row.start)}</td>
@@ -614,7 +658,7 @@ class ReportIssue extends Component {
             <td>{row.depths}</td>
             <td>{row.description}</td>
             <td>
-              <span className={checking_issues ? "badge" : (issueExists ? "badge badge-info" : "badge badge-danger")}>{row.state}</span>
+              <span className={rowChecking ? "badge" : (issueExists ? "badge badge-info" : "badge badge-danger")}>{row.state}</span>
             </td>
             <td>
               {issueId ? (
@@ -646,7 +690,7 @@ class ReportIssue extends Component {
             </td>
             <td>{row.reporter}</td>
             <td>
-              {reporterOrMaintainer && checking_issues ? (
+              {reporterOrMaintainer && rowChecking ? (
                 <span>...</span>
               ) : null}
               {canEdit ? (
@@ -784,7 +828,8 @@ class ReportIssue extends Component {
                   {this.renderError("table")}
                   {rows.length > 0 && (
                     <>
-                      <p>Current data issues: {checking_issues && <span style={{color: "red"}}>[checking Git issues...]</span>}</p>
+                      <p>Current data issues ({rows.length}): {checkingCount > 0 && <span style={{color: "red"}}>[checking Git issues... {checkingCount} left]</span>}</p>
+                      <div className="issues-table-wrap" ref={this.tableWrapRef}>
                       <table className="table table-striped">
                         <thead>
                           <tr>
@@ -801,12 +846,14 @@ class ReportIssue extends Component {
                         </thead>
                         <tbody>{rows}</tbody>
                       </table>
+                      </div>
                       <div style={{color: "gray"}}>
                         Actions hint: &#9998; Edit | &#8631; Confirm | &#8630; Revert Confirm | 
                         &#10003; Resolve | &#10011; Duplicate | &#10005; Delete
                       </div>
                     </>
                   )}
+                  <div ref={this.formRef}>
                   <p>
                     Please complete the form below to report a period of bad
                     or missing data (e.g. sensor fault, maintenance, outliers). 
@@ -944,6 +991,7 @@ class ReportIssue extends Component {
                     >
                       Submit Report
                     </button>
+                  </div>
                   </div>
                 </React.Fragment>
               ) : (

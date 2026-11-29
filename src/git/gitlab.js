@@ -530,6 +530,16 @@ export class GitlabService extends GitServiceInterface {
    * @throws {Error} - Throws an error if the token refresh fails.
    */
   async refreshGitlabAccessToken() {
+    // refresh tokens are single use, so parallel callers share one refresh
+    if (!this._refreshing) {
+      this._refreshing = this._refreshGitlabAccessToken().finally(() => {
+        this._refreshing = null;
+      });
+    }
+    return this._refreshing;
+  }
+
+  async _refreshGitlabAccessToken() {
     const state = store.getState();
     const { accessToken, refreshToken, expiresIn, tokenFetchedAt } =
       state.auth[this.idProvider] || {};
