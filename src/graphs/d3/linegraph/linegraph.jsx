@@ -4,6 +4,11 @@ import * as d3 from "d3";
 import isEqual from "lodash/isEqual";
 import GraphHeader from "../graphheader/graphheader";
 import plotlinegraph from "./plotlinegraph";
+import {
+  lineGraphCSV,
+  csvFilename,
+  downloadText,
+} from "../export/csvexport";
 import "./linegraph.css";
 
 class D3LineGraph extends Component {
@@ -45,68 +50,27 @@ class D3LineGraph extends Component {
   };
 
   downloadCSV = () => {
-    function normalparse(value) {
-      return value;
-    }
-    function dateparse(date) {
-      let day = ("0" + date.getDate()).slice(-2);
-      let month = ("0" + (date.getMonth() + 1)).slice(-2);
-      let year = date.getFullYear();
-      let hour = ("0" + date.getHours()).slice(-2);
-      let minutes = ("0" + date.getMinutes()).slice(-2);
-      let seconds =
-        date.getSeconds() < 10 ? "0" + date.getSeconds() : date.getSeconds();
-      return `${year}-${month}-${day} ${hour}:${minutes}:${seconds}`;
-    }
     try {
-      var { data, xlabel, xunits, ylabel, yunits, title } = this.props;
-      var x_units = ` (${xunits})`;
-      var y_units = ` (${yunits})`;
-      var x_parse = normalparse;
-      var y_parse = normalparse;
-      if (xlabel === "Time") {
-        x_units = "";
-        x_parse = dateparse;
-      }
-      if (ylabel === "Time") {
-        y_units = "";
-        y_parse = dateparse;
-      }
-      var csvContent = "";
-      if (!Array.isArray(data) || data.length === 1) {
-        if (Array.isArray(data)) data = data[0];
-        csvContent =
-          csvContent +
-          `data:text/csv;charset=utf-8,${xlabel}${x_units},${ylabel}${y_units}\n`;
-        for (var i = 0; i < data.x.length; i++) {
-          csvContent =
-            csvContent + `${x_parse(data.x[i])},${y_parse(data.y[i])}\n`;
-        }
-      } else {
-        csvContent = csvContent + "data:text/csv;charset=utf-8";
-        var rows = -Infinity;
-        for (let i = 0; i < data.length; i++) {
-          csvContent = csvContent + `,${xlabel}${x_units},${ylabel}${y_units}`;
-          rows = Math.max(rows, data[i].x.length);
-        }
-        csvContent = csvContent + "\n";
-        for (let j = 0; j < rows; j++) {
-          csvContent =
-            csvContent + `${x_parse(data[0].x[j])},${y_parse(data[0].y[j])}`;
-          for (let i = 1; i < data.length; i++) {
-            csvContent =
-              csvContent + `,${x_parse(data[i].x[j])},${y_parse(data[i].y[j])}`;
-          }
-          csvContent = csvContent + "\n";
-        }
-      }
-      var name = title.split(" ").join("_") + ".csv";
-      var encodedUri = encodeURI(csvContent);
-      var link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
-      link.setAttribute("download", name);
-      document.body.appendChild(link);
-      link.click();
+      var {
+        data,
+        xlabel,
+        xunits,
+        ylabel,
+        yunits,
+        title,
+        processing,
+        seriesLabels,
+      } = this.props;
+      var csv = lineGraphCSV({
+        data,
+        xlabel,
+        xunits,
+        ylabel,
+        yunits,
+        processing,
+        seriesLabels,
+      });
+      downloadText(csv, csvFilename(title, processing));
       this.setState({ download: false });
     } catch (e) {
       console.error(e);

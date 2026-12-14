@@ -10,7 +10,7 @@ export class GitService {
     }
     this.ssh = ssh;
     var idProvider = idProviderFromSsh(this.ssh);
-    if (idProvider === "renku" || idProvider === "gitlab" || idProvider === "eawag") {
+    if (idProvider === "gitlab" || idProvider === "eawag") {
       this.service = new GitlabService(ssh);
     } else if (idProvider === "github") {
       this.service = new GithubService(ssh);
@@ -27,9 +27,6 @@ export class GitService {
     // get user for this dataset
     var idProvider = idProviderFromSsh(this.ssh);
     const authState = store.getState().auth;
-    if (idProvider === "renku" && authState?.renku?.user) {
-      return authState.renku.user;
-    }
     if (idProvider === "eawag" && authState?.eawag?.user) {
       return authState.eawag.user;
     }

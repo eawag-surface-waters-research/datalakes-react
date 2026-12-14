@@ -94,7 +94,7 @@ class Monitor extends Component {
           <ul>
             <li>Transfer from intrument</li>
             <li>Processing of data</li>
-            <li>Upload to renkulab</li>
+            <li>Upload to the git repository</li>
             <li>Datalakes update</li>
           </ul>
           <p>
@@ -103,15 +103,15 @@ class Monitor extends Component {
           </p>
           <ol>
             <li>
-              Login to renkulab and check when was the last time data was
-              uploaded to the repository, if this is recent then this could be
-              an issue with the connection between Renkulab and Datalakes. This
+              Open the git repository and check when data was last pushed to
+              it. If this is recent then this could be an issue with the
+              connection between the repository and Datalakes. This
               can likely only be fixed by James Runnalls. Otherwise it is likely
               to be an issue with the data processing so check that the format
               of recently produced files is consistent with old files.
             </li>
             <li>
-              If data has not been uploaded to renkulab recently the next thing
+              If data has not been pushed to the repository recently the next thing
               to try is to login to the Lexplore machine, navigate to the
               repository in git bash and check the git status of the repo.
               Sometime the git push can fail and you will see local is x commits

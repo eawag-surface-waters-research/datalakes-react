@@ -8,6 +8,7 @@ import "./css/markercluster.css";
 import "./css/markerclusterdefault.css";
 import "./css/marker.css";
 import "./css/mapselect.css";
+import { escapeHtml } from "../../functions";
 
 class MapSelect extends Component {
   rectEnable = (e) => {
@@ -141,7 +142,11 @@ class MapSelect extends Component {
             this.markers.addLayer(
               new L.marker([latitude, longitude], {
                 icon: Icon,
-              }).bindPopup(`<a href="datadetail/${id}">${title}</a>`)
+              }).bindPopup(
+                `<a href="datadetail/${encodeURIComponent(id)}">${escapeHtml(
+                  title
+                )}</a>`
+              )
             );
           } else if (ave && clickPoint) {
             let inIcon = Icon;
@@ -159,7 +164,7 @@ class MapSelect extends Component {
                 .bindTooltip(
                   `<div style="text-align:center;"><b>${text}</b></div><div>${
                     value.toDateString() + " " + value.toLocaleTimeString()
-                  }</div><div class="tooltip-small">${dataset.nc_name}</div>`
+                  }</div><div class="tooltip-small">${escapeHtml(dataset.nc_name)}</div>`
                 )
                 .on("click", (e) => {
                   clickPoint(e);

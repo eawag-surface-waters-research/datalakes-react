@@ -24,7 +24,6 @@ class ReviewLineage extends Component {
   render() {
     const {
       dataset,
-      renkuResponse,
       allFiles,
       handleAccompanyingData,
     } = this.props;
@@ -40,11 +39,6 @@ class ReviewLineage extends Component {
         return arr[arr.length - 1];
       })
       .join(", ");
-    var renku = "";
-    if (renkuResponse.stdout === 0 && renkuResponse.log.data.lineage !== null) {
-      renku = "Renku lineage information detected.";
-    }
-
     return (
       <React.Fragment>
         <form className="adddataset-form" onSubmit={this.nextStep}>
@@ -63,7 +57,6 @@ class ReviewLineage extends Component {
               This is also a good place to add custom calibration files or any
               other information related to the data.
             </p>
-            <p>{renku}</p>
           </div>
           <FileSelector
             allFiles={allFiles}

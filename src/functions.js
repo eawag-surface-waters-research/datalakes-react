@@ -1,11 +1,18 @@
+// Escape text before putting it in an HTML string (e.g. Leaflet popups and
+// tooltips, which render strings as HTML)
+export const escapeHtml = (value) =>
+  String(value === null || value === undefined ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
 export const projectFromSsh = (ssh) => {
   return ssh.replace(".git", "").split(":")[1];
 };
 
 export const idProviderFromSsh = (ssh) => {
-  if (ssh.includes("renkulab.io")) {
-    return "renku";
-  }
   if (ssh.includes("gitlab.com")) {
     return "gitlab";
   }
@@ -18,19 +25,11 @@ export const idProviderFromSsh = (ssh) => {
   return null;
 };
 
-export const urlFromSsh = (ssh, renku = false) => {
+export const urlFromSsh = (ssh) => {
   var url;
   var project = projectFromSsh(ssh);
 
-  if (ssh.includes("git@renkulab.io")) {
-    if (renku) {
-      url = `https://renkulab.io/projects/${project}`;
-    } else {
-      url = `https://renkulab.io/gitlab/${project}`;
-    }
-  } else if (ssh.includes("git@gitlab.renkulab.io")) {
-    url = `https://gitlab.renkulab.io/${project}`;
-  } else if (ssh.includes("gitlab.com")) {
+  if (ssh.includes("gitlab.com")) {
     url = `https://gitlab.com/${project}`;
   } else if (ssh.includes("github.com")) {
     url = `https://github.com/${project}`;
@@ -38,6 +37,25 @@ export const urlFromSsh = (ssh, renku = false) => {
     url = `https://gitlab.eawag.ch/${project}`;
   }
   return url;
+};
+
+// Path inside the repository of a file in the server's clone, which is stored
+// at git/<repo_id>/<repo>/<path>
+export const repoPathFromLocal = (name) => {
+  var parts = name.split("/");
+  return parts[0] === "git" && parts.length > 3 ? parts.slice(3).join("/") : name;
+};
+
+// Base URLs for viewing (blob) and fetching (raw) files of the dataset's
+// repository, taken from its .../blob/<branch>/... datasourcelink
+export const repoFileBase = (datasourcelink) => {
+  if (!datasourcelink || !datasourcelink.includes("/blob/")) return false;
+  var parts = datasourcelink.split("/blob/");
+  var branch = parts[1].split("/")[0];
+  return {
+    blob: `${parts[0]}/blob/${branch}/`,
+    raw: `${parts[0]}/raw/${branch}/`,
+  };
 };
 
 export const isActiveMaintenance = (m) => {

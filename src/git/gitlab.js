@@ -586,7 +586,6 @@ export class GitlabService extends GitServiceInterface {
     };
 
     const actions = {
-      renku: "SET_AUTH_RENKU",
       gitlab: "SET_AUTH_GITLAB",
       eawag: "SET_AUTH_EAWAG",
     };
@@ -603,15 +602,13 @@ export class GitlabService extends GitServiceInterface {
    * @throws {Error} - Throws an error if the ID provider is unsupported.
    */
   idProviderHost() {
-    if (this.idProvider === "renku") {
-      return "https://gitlab.renkulab.io";
-    } else if (this.idProvider === "gitlab") {
+    if (this.idProvider === "gitlab") {
       return "https://gitlab.com";
     } else if (this.idProvider === "eawag") {
       return "https://gitlab.eawag.ch";
     } else {
       throw new Error(
-        "Unsupported ID provider. Only 'renku' and 'gitlab' are supported.",
+        "Unsupported ID provider. Only 'gitlab' and 'eawag' are supported.",
       );
     }
   }

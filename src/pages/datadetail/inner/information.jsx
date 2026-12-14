@@ -1,5 +1,6 @@
 import React, { Component } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { uriTransformer } from "react-markdown";
+import remarkGfm from "remark-gfm";
 import mail from "../img/mail.svg";
 import calendar from "../img/calendar.svg";
 import location from "../img/location.svg";
@@ -8,8 +9,59 @@ import depth from "../img/depth.svg";
 import download from "../img/download.svg";
 import citation from "../img/citation.svg";
 import licence from "../img/licence.svg";
-import { urlFromSsh, groupMaintenance, formatLocalTime } from '../../../functions';
+import {
+  urlFromSsh,
+  groupMaintenance,
+  formatLocalTime,
+  repoPathFromLocal,
+  repoFileBase,
+} from "../../../functions";
 import "../css/datadetail.css";
+
+const isAbsoluteUri = (uri) => /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(uri);
+
+// Pick the dataset README: README.md by name, else the first markdown file
+const findReadme = (scripts) => {
+  var markdown = (scripts || []).filter((s) =>
+    s.name.toLowerCase().endsWith(".md")
+  );
+  return (
+    markdown.find((s) => s.name.split("/").pop().toLowerCase() === "readme.md") ||
+    markdown[0]
+  );
+};
+
+// Point relative links and images in the README at the repository, resolved
+// from the README's own folder
+const readmeBase = (datasourcelink, readmeName) => {
+  var base = repoFileBase(datasourcelink);
+  if (!base) return false;
+  var path = repoPathFromLocal(readmeName).split("/");
+  var dir = path.length > 1 ? path.slice(0, -1).join("/") + "/" : "";
+  return { ...base, dir };
+};
+
+const resolveRepoUri = (uri, root, dir) => {
+  if (uri.startsWith("/")) return root + uri.replace(/^\/+/, "");
+  try {
+    return new URL(uri, root + dir).href;
+  } catch (e) {
+    return uri;
+  }
+};
+
+const ReadmeLink = ({ node, href, children, ...props }) => {
+  var external = href && !href.startsWith("#");
+  return (
+    <a
+      href={href}
+      {...props}
+      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+    >
+      {children}
+    </a>
+  );
+};
 
 
 class Information extends Component {
@@ -40,7 +92,20 @@ class Information extends Component {
 
   render() {
     const { dataset, getLabel, scripts, maintenance, events } = this.props;
-    var script = scripts.filter((s) => s.name.includes(".md"));
+    var readme = findReadme(scripts);
+    var base = readme ? readmeBase(dataset.datasourcelink, readme.name) : false;
+    var transformLinkUri = (uri) => {
+      if (base && uri && !isAbsoluteUri(uri) && !uri.startsWith("#")) {
+        uri = resolveRepoUri(uri, base.blob, base.dir);
+      }
+      return uriTransformer(uri);
+    };
+    var transformImageUri = (uri) => {
+      if (base && uri && !isAbsoluteUri(uri)) {
+        uri = resolveRepoUri(uri, base.raw, base.dir);
+      }
+      return uriTransformer(uri);
+    };
     var dict = groupMaintenance(maintenance);
 
     var rows = [];
@@ -139,11 +204,14 @@ class Information extends Component {
             </div>
           </div>
           <div className="readme">
-            {script.length === 1 ? (
-              <ReactMarkdown>{script[0].data}</ReactMarkdown>
-            ) : (
-              <React.Fragment>{dataset.description}</React.Fragment>
-            )}
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              transformLinkUri={transformLinkUri}
+              transformImageUri={transformImageUri}
+              components={{ a: ReadmeLink }}
+            >
+              {readme ? readme.data : dataset.description || ""}
+            </ReactMarkdown>
           </div>
           <React.Fragment>
             {maintenance.length > 0 ? (

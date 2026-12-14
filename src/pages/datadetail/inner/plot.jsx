@@ -11,6 +11,7 @@ import SliderSingle from "../../../components/sliders/slidersingle";
 import NumberSliderDouble from "../../../components/sliders/sliderdoublenumber";
 import LoadDataSets from "../../../components/loaddatasets/loaddatasets";
 import D3LineGraph from "../../../graphs/d3/linegraph/linegraph";
+import { describeProcessing } from "../../../graphs/d3/export/csvexport";
 import FilterBox from "../../../components/filterbox/filterbox";
 import colorlist from "../../../components/colorramp/colors";
 import isArray from "lodash/isArray";
@@ -143,7 +144,16 @@ class Graph extends Component {
       mask,
       events,
       withEvents,
+      average,
+      averageType,
+      decimate,
     } = this.props;
+    var processing = describeProcessing({
+      average,
+      averageType,
+      decimate,
+      timeaxis,
+    });
     if (
       (graph === "heatmap" && plotdata[0].z === undefined) ||
       (graph === "linegraph" && plotdata[0].z !== undefined)
@@ -171,6 +181,7 @@ class Graph extends Component {
           <React.Fragment>
             <D3HeatMap
               data={plotdata}
+              processing={processing}
               title={title}
               xlabel={xlabel}
               ylabel={ylabel}
@@ -200,6 +211,8 @@ class Graph extends Component {
         var y2units = "";
 
         var legend = [];
+        // Per-line parameter names for the CSV download (xlabel/ylabel only fit the first).
+        var seriesLabels;
         if (xaxis.length > 1 && file.length < 2) {
           xlabel = "";
           for (let i = 0; i < xaxis.length; i++) {
@@ -253,10 +266,38 @@ class Graph extends Component {
           }
         }
 
+        // With several parameters, reorderMultipleLines makes one line per axis
+        // key, in xaxis/yaxis order, when the data is one file or joined files
+        // (see joinData). Label each line by its own parameter.
+        var multiAxis = xaxis.length > 1 ? "x" : yaxis.length > 1 ? "y" : null;
+        var multiKeys = multiAxis === "x" ? xaxis : yaxis;
+        var oneLinePerParameter =
+          file.length < 2 || files[file[0]].connect === "join";
+        if (
+          multiAxis &&
+          oneLinePerParameter &&
+          Array.isArray(plotdata) &&
+          plotdata.length === multiKeys.length
+        ) {
+          seriesLabels = multiKeys.map((key) => {
+            let dp = datasetparameters.find((d) => d.axis === key) || {};
+            return {
+              axis: multiAxis,
+              label:
+                (dp.name || key) +
+                (dp.detail && dp.detail !== "none" ? ` (${dp.detail})` : ""),
+              unit: dp.unit,
+              key,
+            };
+          });
+        }
+
         return (
           <React.Fragment>
             <D3LineGraph
               data={plotdata}
+              processing={processing}
+              seriesLabels={seriesLabels}
               legend={legend}
               confidence={confidence}
               title={title}
@@ -1854,18 +1895,19 @@ class Plot extends Component {
   }
 
   roundFactor = (dt, factor) => {
-    var year = dt.getFullYear();
-    var month = dt.getMonth();
-    var day = dt.getDate();
-    var hours = dt.getHours();
+    // Group in UTC so averaged times match the UTC times in CSV downloads.
+    var year = dt.getUTCFullYear();
+    var month = dt.getUTCMonth();
+    var day = dt.getUTCDate();
+    var hours = dt.getUTCHours();
     if (factor === "Hourly") {
-      return new Date(year, month, day, hours);
+      return new Date(Date.UTC(year, month, day, hours));
     } else if (factor === "Daily") {
-      return new Date(year, month, day);
+      return new Date(Date.UTC(year, month, day));
     } else if (factor === "Monthly") {
-      return new Date(year, month, 0);
+      return new Date(Date.UTC(year, month, 1));
     } else if (factor === "Yearly") {
-      return new Date(year, 0, 0);
+      return new Date(Date.UTC(year, 0, 1));
     } else {
       return dt;
     }
@@ -1977,7 +2019,7 @@ class Plot extends Component {
 
   averageData = (plotdata, timeaxis, average, averageType, graph, bounds) => {
     var out;
-    if ((plotdata && ["x", "y"].includes(timeaxis), average !== "None")) {
+    if (plotdata && ["x", "y"].includes(timeaxis) && average !== "None") {
       if (graph === "linegraph") {
         if (Array.isArray(plotdata)) {
           out = [];
@@ -2734,7 +2776,26 @@ class Plot extends Component {
     }
   }
 
+  // Tell the page which time window the plot is showing, so Download can open
+  // on the same one. Runs on every update: the window changes on load, on file
+  // changes and from the slider.
+  reportTimeRange = () => {
+    var { onRangeChange, datasetparameters } = this.props;
+    var { timeaxis, xaxis, yaxis, lowerX, upperX, lowerY, upperY } =
+      this.state;
+    if (!onRangeChange) return;
+    // timeaxis defaults to "x" even for profiles, so check the axis is time
+    // (parameter 1) before reporting its range.
+    var isTime = (axes) =>
+      [].concat(axes).some((a) =>
+        datasetparameters.some((d) => d.axis === a && d.parameters_id === 1)
+      );
+    if (timeaxis === "x" && isTime(xaxis)) onRangeChange(lowerX, upperX);
+    if (timeaxis === "y" && isTime(yaxis)) onRangeChange(lowerY, upperY);
+  };
+
   componentDidUpdate(prevProps, prevState) {
+    this.reportTimeRange();
     var {
       refresh,
       timeaxis,

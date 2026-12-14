@@ -67,14 +67,6 @@ class Publish extends Component {
       }
     }
 
-    // Renku
-    var renku = "";
-    if (dataset["renku"] === 0) {
-      renku = "Lineage managed through Renku";
-    } else {
-      renku = "Not used.";
-    }
-
     return (
       <div className="publish">
         <h3>Dataset Parameters</h3>
@@ -160,10 +152,6 @@ class Publish extends Component {
             <tr>
               <th>Citation</th>
               <td>{dataset["citation"]}</td>
-            </tr>
-            <tr>
-              <th>Renku</th>
-              <td>{renku}</td>
             </tr>
             <tr>
               <th>Live Connection</th>

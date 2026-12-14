@@ -17,7 +17,11 @@ class LocationMap extends Component {
     let upper = event[1] / 1000;
     if (lower !== this.state.lower || upper !== this.state.upper) {
       this.setState({ lower, upper });
+      this.reportRange(lower, upper);
     }
+  };
+  reportRange = (lower, upper) => {
+    if (this.props.onRangeChange) this.props.onRangeChange(lower, upper);
   };
   clickPoint = (event) => {
     var { onChangeFileInt } = this.props;
@@ -27,12 +31,14 @@ class LocationMap extends Component {
     let lower = event.getTime() / 1000;
     if (lower !== this.state.lower) {
       this.setState({ lower });
+      this.reportRange(lower, this.state.upper);
     }
   };
   onChangeUpper = (event) => {
     let upper = event.getTime() / 1000;
     if (upper !== this.state.upper) {
       this.setState({ upper });
+      this.reportRange(this.state.lower, upper);
     }
   };
   fileIdSelect = (arr, filetype) => {

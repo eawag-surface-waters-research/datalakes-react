@@ -10,7 +10,6 @@ import DataPortal from "./pages/dataportal/dataportal";
 import AddDataset from "./pages/adddataset/adddataset";
 import Monitor from "./pages/monitor/monitor";
 import User from "./pages/user/user";
-import RenkuUser from "./pages/user/renku";
 import GitlabUser from "./pages/user/gitlab";
 import EawagUser from "./pages/user/eawag";
 import GithubUser from "./pages/user/github";
@@ -100,15 +99,6 @@ class App extends Component {
               render={(props) => (
                 <ErrorBoundary {...props}>
                   <User {...props} />
-                </ErrorBoundary>
-              )}
-            />
-
-            <Route
-              path="/renku"
-              render={(props) => (
-                <ErrorBoundary {...props}>
-                  <RenkuUser {...props} />
                 </ErrorBoundary>
               )}
             />

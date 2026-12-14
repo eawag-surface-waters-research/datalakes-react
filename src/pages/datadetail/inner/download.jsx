@@ -6,10 +6,20 @@ import { bucket } from "../../../../src/config.json";
 import axios from "axios";
 import "../css/datadetail.css";
 
+// Start on the range last chosen on the plot or map, clamped to the dataset;
+// otherwise the whole dataset.
+const initialRange = ({ min, max, lastRange }) => {
+  if (Array.isArray(lastRange)) {
+    const lower = Math.max(lastRange[0], min);
+    const upper = Math.min(lastRange[1], max);
+    if (lower < upper) return { lower, upper };
+  }
+  return { lower: min, upper: max };
+};
+
 class Download extends Component {
   state = {
-    upper: this.props.max,
-    lower: this.props.min,
+    ...initialRange(this.props),
     loading: false,
   };
 
@@ -51,6 +61,10 @@ class Download extends Component {
   };
 
   downloadFiles = (filetype, apiUrl, arr, title) => {
+    if (arr.length === 0) {
+      alert("No files are selected for download.");
+      return;
+    }
     this.setState({ loading: true }, () => {
       arr = this.fileIdSelect(arr, filetype);
       var { embargo } = this.props.dataset;
@@ -64,12 +78,18 @@ class Download extends Component {
             new Date(embargoDate) +
             ") Please enter the password to download data."
         );
+        if (datasetpassword === null) {
+          // prompt cancelled
+          this.setState({ loading: false });
+          return;
+        }
       }
+      var password = encodeURIComponent(datasetpassword);
       var url;
       if (filetype === "csv") {
-        url = `${apiUrl}/download/csv?password=${datasetpassword}`;
+        url = `${apiUrl}/download/csv?password=${password}`;
       } else {
-        url = `${apiUrl}/download?password=${datasetpassword}`;
+        url = `${apiUrl}/download?password=${password}`;
       }
       var name =
         title.replace(/\s/g, "").toLowerCase() + "_datalakesdownload.zip";
@@ -124,7 +144,7 @@ class Download extends Component {
         .map((dp) => dp.axis)
         .join("")
         .includes("z");
-    var selectedArray = [0];
+    var selectedArray = files.length === 1 ? [0] : [];
     if (files.length > 1) {
       selectedArray = selectedFiles(upper, lower, files, "download");
     }
@@ -254,7 +274,14 @@ class Download extends Component {
             Data is provided as a Zip file containing the files (in the format
             you have specified) for the selected time period.
           </p>
-          <b>Date and Time</b>
+          <b>Reading from CSV</b>
+          <p>
+            Each column is named after its parameter and unit, for example
+            "Secchi depth (m)". Times are ISO 8601 in UTC, for example
+            2015-03-30T12:00:00Z. Values are comma separated with "." as the
+            decimal point, and empty cells are missing values.
+          </p>
+          <b>Date and Time (JSON and NetCDF)</b>
           <p>
             Datetime is in Unix time format (
             <a
@@ -342,12 +369,24 @@ class Download extends Component {
           </table>
           <b>Reading from JSON</b>
           <p>
-            JSON is the native format of Javascript, data is stored in this
-            format to allow fast access to the data for visualistion on the web
-            platform. Significantly more metadata is available in the NetCDF
-            file. As with datetime, most languages have a native import function
-            for JSON.
+            Each JSON file contains "data", the values keyed by axis (x, y, y1
+            ...), and "parameters", which gives the name, unit and NetCDF
+            variable of each key. Times in "data" are Unix time (UTC) and null
+            is a missing value. Significantly more metadata is available in the
+            NetCDF file. Most languages have a native import function for JSON.
           </p>
+          <table>
+            <tbody>
+              <tr>
+                <th>Python</th>
+                <td></td>
+                <td>
+                  import json <br /> d = json.load(open(filename)) <br />
+                  d["parameters"]["y"]["name"], d["data"]["y"]
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     );

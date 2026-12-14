@@ -10,6 +10,7 @@ import "leaflet.markercluster";
 import "./css/markercluster.css";
 import "./css/markerclusterdefault.css";
 import { basemaps } from "../../config.json";
+import { escapeHtml } from "../../functions";
 import "./css/leaflet.css";
 import measurement from "../../img/measurement.svg";
 import model from "../../img/model.svg";
@@ -73,7 +74,7 @@ class Basemap extends Component {
         marker = new L.marker([dataset.latitude, dataset.longitude], {
           icon: icon,
         })
-          .bindTooltip(dataset.title, {
+          .bindTooltip(escapeHtml(dataset.title), {
             direction: "bottom",
             offset: [0, 25],
             opacity: 1,
@@ -94,13 +95,16 @@ class Basemap extends Component {
             datasets_id: dataset.id,
             parameters_id: dp.parameters_id,
           });
-          buttons = buttons + `<div class="parameter">${dp.name}</div>`;
+          buttons =
+            buttons + `<div class="parameter">${escapeHtml(dp.name)}</div>`;
         }
-        let url = "https://www.datalakes-eawag.ch/datadetail/" + dataset.id;
+        let url =
+          "https://www.datalakes-eawag.ch/datadetail/" +
+          encodeURIComponent(dataset.id);
         marker
           .bindPopup(
-            `<div><div class="popup-title">${dataset.title
-            }</div><div class="popup-desc">${dataset.description
+            `<div><div class="popup-title">${escapeHtml(dataset.title)
+            }</div><div class="popup-desc">${escapeHtml(dataset.description)
             }</div><div class="popup-detail"><a href="${url}" target="_blank" rel="noopener noreferrer"><button>View Dataset</button></a></div><div class="popup-date">${this.parseMonth(
               dataset.mindatetime
             )} to ${this.parseMonth(
@@ -139,7 +143,7 @@ class Basemap extends Component {
       });
     }
     if (feature.properties.Name) {
-      layer.bindTooltip(feature.properties.Name);
+      layer.bindTooltip(escapeHtml(feature.properties.Name));
     }
   };
 

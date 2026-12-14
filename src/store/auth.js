@@ -1,4 +1,4 @@
-// Authentication token management and user state handling for Eawag, Renku, GitLab, and GitHub.
+// Authentication token management and user state handling for Eawag, GitLab, and GitHub.
 
 // Initial authentication state
 const initialUserState = {
@@ -8,7 +8,6 @@ const initialUserState = {
   expiresIn: null,
 };
 const initialAuthState = {
-  renku: initialUserState,
   gitlab: initialUserState,
   github: initialUserState,
   eawag: initialUserState,
@@ -17,18 +16,6 @@ const initialAuthState = {
 // Reducer for authentication
 function authReducer(state = initialAuthState, action) {
   switch (action.type) {
-    case "SET_AUTH_RENKU":
-      return {
-        ...state,
-        renku: {
-          ...state.renku,
-          user: action.payload.user,
-          accessToken: action.payload.accessToken,
-          refreshToken: action.payload.refreshToken,
-          expiresIn: action.payload.expiresIn,
-          tokenFetchedAt: Math.floor(Date.now() / 1000),
-        },
-      };
     case "SET_AUTH_EAWAG":
       return {
         ...state,
@@ -64,11 +51,6 @@ function authReducer(state = initialAuthState, action) {
           expiresIn: action.payload.expiresIn,
           tokenFetchedAt: Math.floor(Date.now() / 1000),
         },
-      };
-    case "LOGOUT_RENKU":
-      return {
-        ...state,
-        renku: initialUserState,
       };
     case "LOGOUT_EAWAG":
       return {

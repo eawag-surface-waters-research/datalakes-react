@@ -2,7 +2,6 @@ import React, { Component } from "react";
 import { Link } from "react-router-dom";
 import { apiUrl, serverlessUrl, bucket } from "../../../src/config.json";
 import axios from "axios";
-import * as d3 from "d3";
 import Download from "./inner/download";
 import Information from "./inner/information";
 import Pipeline from "./inner/pipeline";
@@ -27,8 +26,6 @@ class DataDetail extends Component {
     maxdatetime: "",
     mindepth: "",
     maxdepth: "",
-    lower: "",
-    upper: "",
     files: [],
     file_tree: [],
     data: "",
@@ -46,17 +43,38 @@ class DataDetail extends Component {
 
   // Download data
 
+  // Raw data of one file. On failure returns 0, the "not downloaded" marker,
+  // so the plot skips the file and it can be requested again later. Never
+  // throws, so callers always get to clear their loading state.
+  fetchFileData = async (index) => {
+    var file = this.state.files[index];
+    try {
+      var { data } = await axios.get(
+        apiUrl + "/files/" + file.id + "?get=raw"
+      );
+      return this.cleanData(data);
+    } catch (e) {
+      console.error("Failed to download data file", file && file.id, e);
+      return 0;
+    }
+  };
+
+  alertFailedDownloads = (failed) => {
+    if (failed > 0 && this._isMounted) {
+      window.alert(
+        `${failed} data file${failed > 1 ? "s" : ""} could not be loaded and ${
+          failed > 1 ? "are" : "is"
+        } left out of the plot. Please try again later.`
+      );
+    }
+  };
+
   downloadData = async () => {
     this.downloadData = () => {}; // Only possible to fire once.
     var { data: dataArray, files } = this.state;
     for (var j = 0; j < files.length; j++) {
       if (dataArray[j] === 0) {
-        var { data } = await axios
-          .get(apiUrl + "/files/" + files[j].id + "?get=raw")
-          .catch((error) => {
-            this.setState({ error: true });
-          });
-        dataArray[j] = data;
+        dataArray[j] = await this.fetchFileData(j);
         if (this._isMounted) {
           this.setState({
             data: dataArray,
@@ -69,18 +87,14 @@ class DataDetail extends Component {
   };
 
   downloadFile = async (index) => {
-    var { data: dataArray, files } = this.state;
-    var { data } = await axios
-      .get(apiUrl + "/files/" + files[index].id + "?get=raw")
-      .catch((error) => {
-        this.setState({ error: true });
-      });
-    dataArray[index] = data;
+    var { data: dataArray } = this.state;
+    dataArray[index] = await this.fetchFileData(index);
     if (this._isMounted) {
       this.setState({
         data: dataArray,
         innerLoading: false,
       });
+      this.alertFailedDownloads(dataArray[index] === 0 ? 1 : 0);
     } else {
       return false;
     }
@@ -94,15 +108,12 @@ class DataDetail extends Component {
   };
 
   downloadMultipleFiles = async (arr, newfile = false) => {
-    var { data: dataArray, files, file } = this.state;
+    var { data: dataArray, file } = this.state;
+    var failed = 0;
     for (var j = 0; j < arr.length; j++) {
       if (dataArray[arr[j]] === 0) {
-        var { data } = await axios
-          .get(apiUrl + "/files/" + files[arr[j]].id + "?get=raw")
-          .catch((error) => {
-            this.setState({ error: true });
-          });
-        dataArray[arr[j]] = this.cleanData(data);
+        dataArray[arr[j]] = await this.fetchFileData(arr[j]);
+        if (dataArray[arr[j]] === 0) failed++;
       }
     }
     if (newfile) {
@@ -114,6 +125,7 @@ class DataDetail extends Component {
         file,
         innerLoading: false,
       });
+      this.alertFailedDownloads(failed);
     } else {
       return false;
     }
@@ -221,42 +233,12 @@ class DataDetail extends Component {
     return fileList;
   };
 
-  onChangeTime = (values) => {
-    var { files, data } = this.state;
-    const lower = values[0] / 1000;
-    const upper = values[1] / 1000;
-    if (
-      Math.round(lower) !== Math.round(this.state.lower) ||
-      Math.round(upper) !== Math.round(this.state.upper)
-    ) {
-      var toDownload = this.selectedFiles(upper, lower, files, data);
-      if (toDownload.length > 0) {
-        this.setState({ innerLoading: true });
-        this.downloadMultipleFiles(toDownload);
-      }
-      this.setState({ lower, upper });
-    }
-  };
+  // Last time range the user chose on the plot or map, in seconds. Download
+  // opens on it. Kept off state: only read when a tab mounts, so no re-render.
+  lastRange = null;
 
-  onChangeUpper = (value) => {
-    var { files, data, lower } = this.state;
-    var upper = value.getTime() / 1000;
-    var toDownload = this.selectedFiles(upper, lower, files, data);
-    if (toDownload.length > 0) {
-      this.setState({ innerLoading: true });
-      this.downloadMultipleFiles(toDownload);
-    }
-    this.setState({ upper });
-  };
-
-  onChangeLower = (value) => {
-    var { files, data, upper } = this.state;
-    var lower = value.getTime() / 1000;
-    var toDownload = this.selectedFiles(upper, lower, files, data);
-    if (toDownload.length > 0) {
-      this.setState({ innerLoading: true, lower });
-      this.downloadMultipleFiles(toDownload);
-    }
+  onRangeChange = (lower, upper) => {
+    this.lastRange = [lower, upper];
   };
 
   // Get data from API
@@ -311,13 +293,6 @@ class DataDetail extends Component {
     return compare;
   };
 
-  dataBounds = (dataArray) => {
-    var xe = d3.extent(dataArray[0].x);
-    var lower = xe[0],
-      upper = xe[1];
-    return { upper: upper, lower: lower };
-  };
-
   addAverageTime = (array) => {
     for (var i = 0; i < array.length; i++) {
       let mindt = parseFloat(new Date(array[i].mindatetime).getTime());
@@ -337,6 +312,17 @@ class DataDetail extends Component {
       }
     }
     return arr;
+  };
+
+  countFileLocations = (arr) => {
+    var locations = new Set();
+    for (let i = 0; i < arr.length; i++) {
+      let lat = parseFloat(arr[i].latitude);
+      let lng = parseFloat(arr[i].longitude);
+      if (isNaN(lat) || isNaN(lng) || lat === -9999 || lng === -9999) continue;
+      locations.add(`${lat},${lng}`);
+    }
+    return locations.size;
   };
 
   fileBounds = (array) => {
@@ -438,7 +424,7 @@ class DataDetail extends Component {
 
   async componentDidMount() {
     this._isMounted = true;
-    var { step, allowedStep, lower, upper } = this.state;
+    var { step, allowedStep } = this.state;
     var dataset_id;
     if ("id" in this.props) {
       dataset_id = this.props.id;
@@ -507,8 +493,9 @@ class DataDetail extends Component {
         axios.get(serverlessUrl + "/selectiontables"),
         axios.get(serverlessUrl + "/maintenance/" + dataset_id),
       ]).catch((error) => {
-        let status = error.response.status;
-        if ((status === 404) | (status === 400)) {
+        // a timeout or network error has no response
+        let status = error.response && error.response.status;
+        if (status === 404 || status === 400) {
           this.setState({ step: "error" });
         } else {
           this.setState({ step: "database-error" });
@@ -568,11 +555,6 @@ class DataDetail extends Component {
 
       step = "plot";
 
-      // Logic for showing map
-      if (dataset.longitude !== "-9999" && dataset.latitude !== "-9999") {
-        allowedStep.push("locationmap");
-      }
-
       // Filter for only json files
       var all_files = files;
       files = files.filter((file) => file.filetype === "json");
@@ -592,6 +574,12 @@ class DataDetail extends Component {
 
       // Add location of file
       files = this.addFileLocation(files, dataset);
+
+      // Only show the map when files come from more than one location
+      // (e.g. profiles, transects); a fixed station is a single point.
+      if (this.countFileLocations(files) > 1) {
+        allowedStep.push("locationmap");
+      }
 
       // Sort by value (descending)
       files.sort(this.numDescending);
@@ -619,8 +607,6 @@ class DataDetail extends Component {
       dataArray[0] = data;
 
       if (data) {
-        ({ lower, upper } = this.dataBounds(dataArray));
-
         // Add dataset length to datasetparameters
         datasetparameters = datasetparameters.map((d) => {
           d.shape = this.getShape(data[d.axis]);
@@ -629,23 +615,8 @@ class DataDetail extends Component {
       }
 
       // Get Pipeline Data
-      var renku = false;
       var scripts = [];
       var events = [];
-      if (dataset.renku === 0) {
-        try {
-          ({ data: renku } = await axios.post(
-            apiUrl + "/renku",
-            {
-              url: dataset.datasourcelink,
-            },
-            { timeout: 500 }
-          ));
-        } catch (e) {
-          console.error("Failed to fetch Renku data.");
-          renku = false;
-        }
-      }
       try {
         ({ data: scripts } = await axios({
           method: "get",
@@ -666,7 +637,6 @@ class DataDetail extends Component {
       }
 
       this.setState({
-        renku,
         dataset,
         datasetparameters,
         files,
@@ -675,8 +645,6 @@ class DataDetail extends Component {
         maxdatetime,
         mindepth,
         maxdepth,
-        lower,
-        upper,
         dropdown,
         step,
         allowedStep,
@@ -773,7 +741,6 @@ class DataDetail extends Component {
 
   render() {
     var {
-      renku,
       dataset,
       datasetparameters,
       data,
@@ -860,6 +827,7 @@ class DataDetail extends Component {
                 maintenance={maintenance}
                 onMaintenanceChange={this.onMaintenanceChange}
                 events={events}
+                onRangeChange={this.onRangeChange}
               />
             </div>
           </div>
@@ -885,6 +853,7 @@ class DataDetail extends Component {
                 removeFile={this.removeFile}
                 selectFilesDatetime={this.selectFilesDatetime}
                 apiUrl={apiUrl}
+                onRangeChange={this.onRangeChange}
               />
             </div>
           </React.Fragment>
@@ -927,6 +896,7 @@ class DataDetail extends Component {
                 getLabel={this.getLabel}
                 max={maxdatetime}
                 min={mindatetime}
+                lastRange={this.lastRange}
                 apiUrl={apiUrl}
                 file_tree={file_tree}
                 prefix={prefix}
@@ -946,7 +916,7 @@ class DataDetail extends Component {
               link={link}
             />
             <div className="datadetail-padding">
-              <Pipeline dataset={dataset} renku={renku} scripts={scripts} />
+              <Pipeline dataset={dataset} scripts={scripts} />
             </div>
           </React.Fragment>
         );

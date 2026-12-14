@@ -20,9 +20,7 @@ class Header extends Component {
   state = {};
 
   getUser = () => {
-    if (this.props.auth?.renku?.user) {
-      return this.props.auth.renku.user;
-    } else if (this.props.auth?.gitlab?.user) {
+    if (this.props.auth?.gitlab?.user) {
       return this.props.auth.gitlab.user;
     } else if (this.props.auth?.github?.user) {
       return this.props.auth.github.user;

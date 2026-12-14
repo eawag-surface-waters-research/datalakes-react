@@ -34,6 +34,7 @@
     "react-sortable-hoc": "^1.11.0",
     "react-syntax-highlighter": "^15.4.3",
     "redux-persist": "^4.10.2",
+    "remark-gfm": "^3.0.1",
     "set-interval-async": "1.0.33",
     "source-map-explorer": "^2.5.2",
     "swagger-ui-react": "^3.30.2"

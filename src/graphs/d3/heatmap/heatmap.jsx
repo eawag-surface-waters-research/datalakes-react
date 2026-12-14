@@ -7,6 +7,7 @@ import "./heatmap.css";
 import isEqual from "lodash/isEqual";
 import D3LineGraph from "../linegraph/linegraph";
 import CanvasHeatmap from "./canvasHeatmap";
+import { heatmapCSV, csvFilename, downloadText } from "../export/csvexport";
 
 class D3HeatMap extends Component {
   state = {
@@ -107,14 +108,19 @@ class D3HeatMap extends Component {
     return index;
   };
 
-  columnSelect = (arr, i) => {
-    return arr.map((a) => a[i]);
-  };
-
   downloadCSV = () => {
     try {
-      var { data, xlabel, ylabel, zlabel, xunits, yunits, zunits, title } =
-        this.props;
+      var {
+        data,
+        xlabel,
+        ylabel,
+        zlabel,
+        xunits,
+        yunits,
+        zunits,
+        title,
+        processing,
+      } = this.props;
       var printdata;
       if (Array.isArray(data)) {
         if (data.length !== 1) {
@@ -128,20 +134,17 @@ class D3HeatMap extends Component {
       } else {
         printdata = data;
       }
-      var csvContent = `data:text/csv;charset=utf-8,,${ylabel} (${yunits})\n${xlabel} (${xunits}),${zlabel} (${zunits})\n`;
-      csvContent = csvContent + `,${printdata.y.join(",")}\n`;
-      for (var i = 0; i < printdata.x.length; i++) {
-        csvContent =
-          csvContent +
-          `${printdata.x[i]},${this.columnSelect(printdata.z, i).join(",")}\n`;
-      }
-      var name = title + ".csv";
-      var encodedUri = encodeURI(csvContent);
-      var link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
-      link.setAttribute("download", name);
-      document.body.appendChild(link);
-      link.click();
+      var csv = heatmapCSV({
+        data: printdata,
+        xlabel,
+        ylabel,
+        zlabel,
+        xunits,
+        yunits,
+        zunits,
+        processing,
+      });
+      downloadText(csv, csvFilename(title, processing));
       this.setState({ download: false });
     } catch (e) {
       alert("Failed to convert data to .csv, please download in .json format.");
@@ -391,6 +394,7 @@ class D3HeatMap extends Component {
                 {ygraph && (
                   <D3LineGraph
                     data={datay}
+                    processing={this.props.processing}
                     xlabel={zlabel}
                     ylabel={ylabel}
                     xunits={zunits}
@@ -417,6 +421,7 @@ class D3HeatMap extends Component {
               {xgraph && (
                 <D3LineGraph
                   data={datax}
+                  processing={this.props.processing}
                   xlabel={xlabel}
                   ylabel={zlabel}
                   xunits={xunits}

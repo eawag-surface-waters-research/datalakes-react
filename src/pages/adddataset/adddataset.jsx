@@ -17,7 +17,6 @@ class AddDataset extends Component {
     allowedStep: [1, 1, 1, 1, 1, 1],
     allFiles: [],
     fileInformation: "",
-    renkuResponse: "",
     dropdown: {},
     dataset: {
       id: "",
@@ -46,7 +45,6 @@ class AddDataset extends Component {
       downloads: 0,
       fileconnect: "time",
       liveconnect: "true",
-      renku: "",
       folder: "",
       accompanyingdata: [],
       eventsfile: "",
@@ -252,19 +250,7 @@ class AddDataset extends Component {
       console.error(error.message);
     });
 
-    // Lineage from Renku
-    dataset["renku"] = 1;
     step = step + 1;
-    var { data: renkuData } = await axios
-      .get(apiUrl + "/renku/" + encodeURIComponent(dataset.datasourcelink))
-      .catch((error) => {
-        console.error(error.message);
-      });
-    if (renkuData && "data" in renkuData) {
-      if (renkuData.data.lineage !== null) {
-        dataset["renku"] = 0;
-      }
-    }
 
     // Set real axis values
     var axis = [];
@@ -341,7 +327,6 @@ class AddDataset extends Component {
     dataset["longitude"] = longitude;
     dataset["latitude"] = latitude;
     this.setState({
-      renkuResponse: renkuData,
       datasetparameters,
       dataset,
       allowedStep: [1, 2, 3, 4, 0, 0],
@@ -448,17 +433,7 @@ class AddDataset extends Component {
       dir.unshift(repo);
       dir = dir.join("/");
       file = path[path.length - 1];
-      if (url.includes("renkulab.io/gitlab")) {
-        ssh =
-          "git@renkulab.io:" +
-          url.split("/blob/")[0].split("renkulab.io/gitlab/").pop() +
-          ".git";
-      } else if (url.includes("gitlab.renkulab.io")) {
-        ssh =
-          "git@gitlab.renkulab.io:" +
-          url_split[0].split("gitlab.renkulab.io/").pop() +
-          ".git";
-      } else if (url.includes("github.com")) {
+      if (url.includes("github.com")) {
         ssh =
           "git@github.com:" + url_split[0].split("github.com/").pop() + ".git";
       } else if (url.includes("gitlab.com")) {
@@ -821,7 +796,6 @@ class AddDataset extends Component {
       allowedStep,
       allFiles,
       fileInformation,
-      renkuResponse,
       dropdown,
       dataset,
       datasetparameters,
@@ -916,7 +890,6 @@ class AddDataset extends Component {
             <ReviewLineage
               dataset={dataset}
               allFiles={allFiles}
-              renkuResponse={renkuResponse}
               handleAccompanyingData={this.handleAccompanyingData}
               nextStep={this.validateLineage}
               prevStep={this.prevStep}

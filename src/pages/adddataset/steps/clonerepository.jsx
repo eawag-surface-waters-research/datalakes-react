@@ -74,7 +74,7 @@ class CloneRepository extends Component {
               id="git"
               type="text"
               ref="git"
-              placeholder="git@gitlab.renkulab.io:lexplore/meteostation.git"
+              placeholder="git@github.com:organisation/repository.git"
               onChange={this.props.handleChange("ssh")}
               defaultValue={dataset.ssh}
             />
