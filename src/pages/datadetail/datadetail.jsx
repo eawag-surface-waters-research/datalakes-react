@@ -9,8 +9,6 @@ import External from "./inner/external";
 import Preview from "./inner/preview";
 import DataSubMenu from "./datasubmenu";
 import Loading from "../../components/loading/loading";
-import Ch2018Graph from "./inner/ch2018graph";
-import Ch2018Download from "./inner/ch2018download";
 import LocationMap from "./inner/locationmap";
 import Plot from "./inner/plot";
 import isArray from "lodash/isArray";
@@ -460,6 +458,25 @@ class DataDetail extends Component {
 
     if (dataset_id in forward) window.location.href = forward[dataset_id];
 
+    // ch2018 has moved to its own site. Old links named the lake in the query
+    // string (/datadetail/16?Maggiore), which maps to that lake's page.
+    if (String(dataset_id) === "16") {
+      var ch2018 = "https://eawag-surface-waters-research.github.io/ch2018/";
+      var ch2018Lakes = ["Maggiore", "Lower-Lugano", "Upper-Lugano", "Geneva",
+        "Lower-Constance", "Upper-Constance", "Upper-Zurich", "Lower-Zurich",
+        "Walen", "Rot", "Biel", "Murten", "Neuchatel", "Lucerne-Alpnacher",
+        "Lucerne-Gersauer", "Lucerne-Kreuztrichter", "Lucerne-Urnersee",
+        "Greifen", "Pfaffikon", "Brienz", "Klontaler", "Poschiavo", "Joux",
+        "LacdelHongrin", "LakeDavos", "Oeschinensee", "StMoritz", "Silvaplana",
+        "Sils"];
+      var lake = this.props.location.search.replace("?", "").split("&")[0];
+      if (ch2018Lakes.includes(lake)) {
+        ch2018 += "lakes/" + lake.toLowerCase() + "/";
+      }
+      window.location.replace(ch2018);
+      return;
+    }
+
     var search = this.props.location.search;
     var iframe = this.props.location.search.includes("iframe");
     var lang = "en";
@@ -701,16 +718,6 @@ class DataDetail extends Component {
           "external",
           "webgis",
         ],
-      });
-    } else if (mapplotfunction === "ch2018") {
-      this.setState({
-        dataset,
-        datasetparameters,
-        dropdown,
-        files,
-        lang,
-        step: "ch2018",
-        allowedStep: ["ch2018", "ch2018download", "external"],
       });
     } else if (mapplotfunction === "simstrat") {
       this.setState({
@@ -957,49 +964,6 @@ class DataDetail extends Component {
                 dataset={dataset}
                 datasetparameters={datasetparameters}
                 getLabel={this.getLabel}
-                link={link}
-              />
-            </div>
-          </React.Fragment>
-        );
-      case "ch2018":
-        return (
-          <React.Fragment>
-            {title}
-            <DataSubMenu
-              step={step}
-              allowedStep={allowedStep}
-              updateSelectedState={this.updateSelectedState}
-              link={link}
-            />
-            <div className="datadetail-padding">
-              <Ch2018Graph
-                dataset={dataset}
-                datasetparameters={datasetparameters}
-                getLabel={this.getLabel}
-                files={files}
-                link={link}
-                search={this.props.location.search}
-              />
-            </div>
-          </React.Fragment>
-        );
-      case "ch2018download":
-        return (
-          <React.Fragment>
-            {title}
-            <DataSubMenu
-              step={step}
-              allowedStep={allowedStep}
-              updateSelectedState={this.updateSelectedState}
-              link={link}
-            />
-            <div className="datadetail-padding">
-              <Ch2018Download
-                dataset={dataset}
-                datasetparameters={datasetparameters}
-                getLabel={this.getLabel}
-                files={files}
                 link={link}
               />
             </div>

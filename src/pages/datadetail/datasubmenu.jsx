@@ -35,32 +35,6 @@ class DataSubMenu extends Component {
             <div className="subnav-text">3D Model</div>
           </div>
           <div
-            title="Interact with ch2018 data"
-            className={
-              this.active("ch2018", step) ? "subnav-item active" : "subnav-item"
-            }
-            style={{ display: this.hide("ch2018", allowedStep) && "none" }}
-            onClick={() => updateSelectedState("ch2018")}
-          >
-            <img src={line} className="subnav-img" alt="ch2018" />
-            <div className="subnav-text">Graph</div>
-          </div>
-          <div
-            title="Download ch2018 data"
-            className={
-              this.active("ch2018download", step)
-                ? "subnav-item active"
-                : "subnav-item"
-            }
-            style={{
-              display: this.hide("ch2018download", allowedStep) && "none",
-            }}
-            onClick={() => updateSelectedState("ch2018download")}
-          >
-            <img src={download} className="subnav-img" alt="ch2018download" />
-            <div className="subnav-text">Download</div>
-          </div>
-          <div
             title="Interact with Simstrat data"
             className={
               this.active("simstrat", step)
