@@ -104,12 +104,6 @@ class Dataset extends Component {
   render() {
     const { dataset, getLabel, editUrl } =
       this.props;
-    var url;
-    if (dataset.id === 1) {
-      url = "/lakemorphology";
-    } else {
-      url = "/datadetail/" + dataset.id;
-    }
     var params = this.getParameters(dataset.id);
     params = params.filter(
       (x) => ![1, 2, 3, 4, 27, 28, 29, 30].includes(x.parameters_id)
@@ -140,7 +134,7 @@ class Dataset extends Component {
             <div>{dataset.description}</div>
             <div className="buttons">
               <Link
-                to={url}
+                to={"/datadetail/" + dataset.id}
                 key={dataset.id}
                 title="Click to explore plots, lineage, downloads and metadata"
                 className="text"

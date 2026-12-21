@@ -436,6 +436,7 @@ class DataDetail extends Component {
     }
 
     var forward = {
+      1: "https://bathymetry.info/",
       2: "https://www.alplakes.eawag.ch/stmoritz",
       3: "https://www.alplakes.eawag.ch/murten",
       4: "https://www.alplakes.eawag.ch/lugano",
@@ -456,7 +457,10 @@ class DataDetail extends Component {
       25: "https://www.alplakes.eawag.ch",
     };
 
-    if (dataset_id in forward) window.location.href = forward[dataset_id];
+    if (dataset_id in forward) {
+      window.location.replace(forward[dataset_id]);
+      return;
+    }
 
     // ch2018 has moved to its own site. Old links named the lake in the query
     // string (/datadetail/16?Maggiore), which maps to that lake's page.

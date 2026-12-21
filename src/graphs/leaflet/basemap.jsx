@@ -136,33 +136,6 @@ class Basemap extends Component {
     return months[date.getMonth()] + date.getFullYear();
   };
 
-  onEachFeature = (feature, layer) => {
-    if (this.props.geojson_function) {
-      layer.on("click", () => {
-        this.props.geojson_function(feature);
-      });
-    }
-    if (feature.properties.Name) {
-      layer.bindTooltip(escapeHtml(feature.properties.Name));
-    }
-  };
-
-  addGeoJSON = () => {
-    var style = {
-      color: "red",
-      weight: 2,
-      opacity: 1,
-      fillOpacity: 0,
-    };
-    if (this.props.geojson_style) {
-      style = this.props.geojson_style;
-    }
-    this.geojson = L.geoJson(this.props.geojson, {
-      style: style,
-      onEachFeature: this.onEachFeature,
-    }).addTo(this.map);
-  };
-
   componentDidUpdate(prevProps, prevState) {
     if (prevProps.loading && !this.props.loading) {
       var updatePlot = this.updatePlot;
@@ -238,22 +211,6 @@ class Basemap extends Component {
         }
       }
     }
-    if (prevProps.geojson !== this.props.geojson) {
-      if (this.geojson) this.map.removeLayer(this.geojson);
-      this.addGeoJSON();
-    }
-    if (
-      this.props.geojson_zoom &&
-      prevProps.geojson_zoom !== this.props.geojson_zoom
-    ) {
-      var bounds = Object.values(this.geojson["_layers"]).find(
-        (g) => g.feature.properties.id === this.props.geojson_zoom
-      );
-      if (bounds) {
-        this.map.flyToBounds(bounds["_bounds"]);
-      }
-    }
-
     this.map.invalidateSize();
   }
 
@@ -331,11 +288,6 @@ class Basemap extends Component {
         passLocation({ lat, lng, alt });
       }
     });
-
-    // GeoJSON
-    if ("geojson" in this.props && this.props.geojson) {
-      this.addGeoJSON();
-    }
 
     if ("updateLocation" in this.props) {
       var { updateLocation } = this.props;

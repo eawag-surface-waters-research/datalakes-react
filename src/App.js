@@ -13,7 +13,6 @@ import User from "./pages/user/user";
 import GitlabUser from "./pages/user/gitlab";
 import EawagUser from "./pages/user/eawag";
 import GithubUser from "./pages/user/github";
-import LakeMorphology from "./pages/lakemorphology/lakemorphology";
 import MapViewer from "./pages/mapviewer/mapviewer";
 import "./index.css";
 
@@ -21,6 +20,27 @@ const AsyncDataDetail = asyncComponent(() =>
   import("./pages/datadetail/datadetail")
 );
 const AsyncAPI = asyncComponent(() => import("./pages/api/api"));
+
+// The lake morphology page has moved to its own site, which uses the same lake
+// ids. Old links named the lake in the query string (/lakemorphology?geneva_1).
+class BathymetryRedirect extends Component {
+  url = () => {
+    var id = this.props.location.search.match(/_(\d+)/);
+    return "https://bathymetry.info/" + (id ? "lake/" + id[1] : "");
+  };
+
+  componentDidMount() {
+    window.location.replace(this.url());
+  }
+
+  render() {
+    return (
+      <p>
+        Lake morphology has moved to <a href={this.url()}>bathymetry.info</a>.
+      </p>
+    );
+  }
+}
 
 class App extends Component {
   render() {
@@ -62,7 +82,7 @@ class App extends Component {
               path="/lakemorphology"
               render={(props) => (
                 <ErrorBoundary {...props}>
-                  <LakeMorphology {...props} />
+                  <BathymetryRedirect {...props} />
                 </ErrorBoundary>
               )}
             />
